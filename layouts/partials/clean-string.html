@@ -10,6 +10,26 @@
 {{/* Normalise {{% %}} to {{< >}} so all patterns below work uniformly */}}
 {{- $c = $c | replaceRE `\{\{%-?` "{{<" -}}
 {{- $c = $c | replaceRE `-?%\}\}` ">}}" -}}
+{{/* Resolve version shortcodes (for example, {{< version-ngf >}}) to their literal
+     values, read from the site's layouts/shortcodes/<name>.html. Without this, the
+     catch-all rule at the end of this file strips them, which breaks commands and
+     URLs in the generated output. Supports two shortcode file formats:
+       {{- "1.2.3" -}}   (quoted value; the first quoted string is used)
+       1.2.3             (plain value; used only if it has no template code or HTML) */}}
+{{- range $sc := findRE `\{\{<-?\s*[\w-]*version[\w-]*\s*-?>\}\}` $c | uniq -}}
+  {{- $name := replaceRE `\{\{<-?\s*([\w-]+)\s*-?>\}\}` "$1" $sc -}}
+  {{- $path := printf "layouts/shortcodes/%s.html" $name -}}
+  {{- if fileExists $path -}}
+    {{- $raw := readFile $path -}}
+    {{- with findRESubmatch `"([^"]*)"` $raw 1 -}}
+      {{- $c = replace $c $sc (index (index . 0) 1) -}}
+    {{- else -}}
+      {{- if not (findRE `[{<]` $raw) -}}
+        {{- $c = replace $c $sc (strings.TrimSpace $raw) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- $c = $c | replaceRE `\{\{<-?\s*nb\s*-?>\}\}` "" -}}
 {{- $c = $c | replaceRE `\{\{<-?\s*icon-([\w-]+)\s*-?>\}\}` "[icon: $1]" -}}
 {{- $c = $c | replaceRE `\{\{<-?\s*icon\s+"([\w-]+)"\s*-?>\}\}` "[icon: $1]" -}}

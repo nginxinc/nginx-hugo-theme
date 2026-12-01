@@ -9,25 +9,26 @@
           </label>
         </div>
 
-        <!-- Normalize our URL path to handle preview environments                 -->
+        <!-- Normalize path relative to BaseURL for preview environments. -->
         {{ $rawPath := strings.TrimPrefix .Site.BaseURL .Permalink }}
-        {{ $normalizedPath := printf "/%s" $rawPath }}
+        {{ $normalizedPath := printf "/%s/" (strings.Trim $rawPath "/") }}
 
         {{ $currentProductTitle := "" }}
+        {{ $longestMatch := 0 }}
 
         {{ with index .Site.Data "product-selector" }}
           {{ range $group := . }}
             {{ range $product := $group.products }}
               {{ if not $product.extUrl }}
-                <!-- Remove any leading or trailing slashes for capture group handling                -->
-                {{ $escaped := strings.TrimPrefix "/" $product.url }}
-                {{ $escaped = strings.TrimSuffix "/" $escaped }}
+                {{ $productPath := strings.Trim $product.url "/" }}
 
-                {{ $escaped = replace $escaped "/" "\\/" }}
-                {{ $pattern := printf "/(%s)/" $escaped }}
+                {{ if $productPath }}
+                  {{ $prefix := printf "/%s/" $productPath }}
 
-                {{ if strings.FindRE $pattern $normalizedPath }}
-                  {{ $currentProductTitle = $product.title }}
+                  {{ if and (strings.HasPrefix $normalizedPath $prefix) (gt (len $productPath) $longestMatch) }}
+                    {{ $currentProductTitle = $product.title }}
+                    {{ $longestMatch = len $productPath }}
+                  {{ end }}
                 {{ end }}
               {{ end }}
             {{ end }}
